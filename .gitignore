@@ -1,0 +1,4 @@
+.secrets/
+.env*
+PLAN.md
+.DS_Store
