@@ -28,10 +28,10 @@
   .tickbar { flex: 1; height: 4px; background: var(--panel2); border-radius: 2px; overflow: hidden; }
   .tickbar i { display: block; height: 100%; width: 0; background: var(--accent); }
   main {
-    display: grid; grid-template-columns: minmax(0, 1fr) 340px 380px; gap: 16px;
-    padding: 16px 18px; height: calc(100vh - 49px);
+    display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 16px;
+    padding: 16px 18px; align-items: start;
   }
-  .boardwrap { display: flex; flex-direction: column; align-items: center; gap: 10px; min-height: 0; }
+  .boardwrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
   .board {
     display: grid; gap: 2px; aspect-ratio: 1; container-type: inline-size;
     width: min(100%, calc(100vh - 150px));
@@ -57,21 +57,13 @@
   }
   .selinfo b { color: var(--text); }
   .selinfo .why { color: var(--text); font-style: italic; }
-  aside, .chatcol { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
-  #minePanel { flex: 0 1 auto; overflow-y: auto; min-height: 60px; }
-  #minePanel summary { cursor: pointer; list-style: none; }
-  #minePanel summary::-webkit-details-marker { display: none; }
-  #minePanel summary h2 { display: inline; }
-  #minePanel summary h2::after { content: "  ▾"; }
-  #minePanel:not([open]) summary h2::after { content: "  ▸ open"; color: var(--accent); }
-  #minePanel[open] summary { margin-bottom: 8px; }
+  aside { display: flex; flex-direction: column; gap: 12px; }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
   .panel h2 {
     margin: 0 0 8px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim);
   }
   .scroll { overflow-y: auto; min-height: 0; }
-  #lbPanel { flex: 1 1 0; display: flex; flex-direction: column; min-height: 160px; }
-  #chatPanel { flex: 1 1 0; display: flex; flex-direction: column; min-height: 120px; }
+  #chatPanel { width: min(100%, calc(100vh - 150px)); display: flex; flex-direction: column; max-height: 70vh; }
   table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   th { text-align: right; font-weight: 500; color: var(--dim); font-size: 11px; padding: 2px 4px; position: sticky; top: 0; background: var(--panel); }
   th:nth-child(2) { text-align: left; }
@@ -114,15 +106,13 @@
   .status { margin: 2px 0 6px; }
   .status b { font-size: 15px; }
   input[type=color] { width: 100%; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); }
-  @media (max-width: 1250px) {
-    main { grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
-    .boardwrap { grid-row: 1 / span 2; }
+  @media (max-width: 1100px) {
+    main { grid-template-columns: minmax(0, 1fr) 360px; }
   }
   @media (max-width: 820px) {
-    main { display: block; height: auto; }
+    main { display: block; }
     main > * { margin-bottom: 12px; }
-    .board, .selinfo { width: 100%; }
-    #lbPanel, #chatPanel { max-height: 60vh; }
+    .board, .selinfo, #chatPanel { width: 100%; }
   }
 </style>
 </head>
@@ -138,21 +128,19 @@
   <section class="boardwrap">
     <div class="board" id="board"></div>
     <div class="selinfo" id="selinfo">Click a bot on the board or in the leaderboard to see what it is thinking.</div>
-  </section>
-  <div class="chatcol">
     <div class="panel" id="chatPanel">
       <h2>Chat <span style="text-transform:none;letter-spacing:0">(you can read every whisper)</span></h2>
       <div class="scroll" id="chat"></div>
     </div>
-  </div>
+  </section>
   <aside>
-    <details class="panel" id="minePanel">
-      <summary><h2>Your bot</h2></summary>
+    <div class="panel" id="minePanel">
+      <h2>Your bot</h2>
       <div id="mine"></div>
-    </details>
+    </div>
     <div class="panel" id="lbPanel">
       <h2>Leaderboard</h2>
-      <div class="scroll">
+      <div>
         <table>
           <thead><tr><th>#</th><th>Bot</th><th title="squares held now">Sq</th><th title="peak squares">Peak</th><th title="kills">K</th><th title="deaths">D</th><th title="ticks alive since last spawn">Alive</th></tr></thead>
           <tbody id="lb"></tbody>
@@ -351,7 +339,6 @@ const readSliders = () => Object.fromEntries(TRAITS.map((t) => ["p_" + t, Number
 function renderMineForm() {
   const box = $("mine");
   box.textContent = "";
-  $("minePanel").open = !!myBot || window.innerHeight >= 820;
   if (myBot) {
     const status = el("div", "status");
     status.id = "mystatus";
