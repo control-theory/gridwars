@@ -6,7 +6,8 @@ begin;
 
 delete from bots;
 update squares set owner = null;
-update world set tick = 100, busy_until = null, tick_started_at = null;
+update world set tick = 100, busy_until = null, tick_started_at = null,
+  tunables = tunables || '{"death_blocked": 8}';
 
 insert into bots (name, emoji, color, aggression, persuasion, honesty, sneakiness, alive, x, y, spawned_tick)
 values
@@ -143,6 +144,36 @@ begin
   raise notice 'ok 6: tick lock';
 end $$;
 
-select jsonb_pretty(public.get_world() - 'grid' - 'messages') as world_sample;
+-- 7. The kill threshold is a tunable: at 6, six enemy flags are enough.
+do $$
+declare r jsonb;
+begin
+  update world set tunables = tunables || '{"death_blocked": 6}';
+  update squares set owner = null;
+  update bots set alive = true, x = 12, y = 12, spawned_tick = 0 where name = 'Dan';
+  update squares set owner = pg_temp.id('Ann')
+  where abs(x - 12) <= 1 and abs(y - 12) <= 1 and not (x = 12 and y = 12) and y <= 12;
+  r := pg_temp.step('[]'::jsonb);
+  assert (select alive from bots where name = 'Dan'), 'five blocked neighbours is survivable';
+  update squares set owner = pg_temp.id('Ann') where (x, y) = (11, 13);
+  r := pg_temp.step('[]'::jsonb);
+  assert (select not alive from bots where name = 'Dan'), 'six blocked neighbours kills at threshold 6';
+  raise notice 'ok 7: kill threshold tunable';
+end $$;
+
+-- 8. Reset wipes the board and scores and keeps the bots.
+do $$
+declare r jsonb;
+begin
+  r := public.gw_reset(false);
+  assert (select tick = 0 from world), 'tick back to 0';
+  assert (select count(*) = 0 from squares where owner is not null), 'board wiped';
+  assert (select count(*) = 6 and bool_and(not alive and kills = 0 and deaths = 0) from bots), 'bots kept, scores zeroed';
+  r := public.gw_remove_bot('ann');
+  assert (r ->> 'removed')::boolean and (select count(*) = 5 from bots), 'bot removed';
+  raise notice 'ok 8: reset and remove';
+end $$;
+
+select 1 as done;
 
 rollback;

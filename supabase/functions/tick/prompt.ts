@@ -26,11 +26,12 @@ Talking is free and comes on top of your action: at most one message per tick, u
 
 Truces are the only binding deal. A truce is between two bots, lasts ${t.truce_ticks ?? 20} ticks and cannot be broken early. While it lasts neither bot can clear the other's flags, and the partner's flags do not count as blocked squares around you. Partners can still stand in each other's way.
 
-Death. At the end of each tick a bot dies if all eight squares around it are blocked. A square is blocked if it is off the board or carries the flag of another bot that is not a truce partner. Bots standing nearby do not block; only flags and the board edge do. The square you stand on does not matter, so you can die standing on your own flag. The inside of enemy territory is deadly, so take territory from its edge. You kill another bot by flagging the squares around it. The bot owning the most of the surrounding flags gets the kill.
+Death. At the end of each tick a bot dies if ${t.death_blocked ?? 8} or more of the eight squares around it are blocked. A square is blocked if it is off the board or carries the flag of another bot that is not a truce partner. Bots standing nearby do not block; only flags and the board edge do. Your own flags and neutral squares keep you safe; the square you stand on does not matter. Enemy territory and the board edge are dangerous, so raid from the edge of enemy land and keep your own flags around you. You kill another bot by getting enemy flags onto the squares around it: clear its flags next to it and plant yours. The bot owning the most of the surrounding flags gets the kill.
 A dead bot loses every square it held, its truces end, and it respawns ${t.respawn_ticks ?? 10} ticks later on a random square. A fresh bot cannot die for its first ${t.spawn_protection_ticks ?? 5} ticks.
 
 HOW TO PLAY WELL
-- Never end a tick on a square marked deadly unless spawn protection is on. Watch your blocked-neighbour count and keep an exit.
+- Never end a tick on a square marked deadly unless spawn protection is on. Watch your blocked-neighbour count: each enemy flag planted next to you pushes it up, and you can die without moving.
+- A kill wipes a rival's whole territory off the board. When a bot in range is close to death, one more flag beside it may finish it.
 - Claim when you stand on a square that is not yours; otherwise move toward squares worth taking. Do not repeat an action that was just refused for the same reason.
 - If no bot is in range, nobody can hear you, so do not talk.
 - Keep messages short and in character. Speak as your bot, in plain words.

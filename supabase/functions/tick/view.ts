@@ -51,6 +51,8 @@ const key = (x: number, y: number) => x * 1000 + y;
 export class World {
   readonly size: number;
   readonly vision: number;
+  /** How many blocked neighbours kill a bot. */
+  readonly deathBlocked: number;
   private owner = new Map<number, string>();
   private standing = new Map<number, Bot>();
   private truce = new Map<string, number>();
@@ -59,6 +61,7 @@ export class World {
   constructor(readonly snap: Snapshot) {
     this.size = snap.size;
     this.vision = Number(snap.tunables.vision ?? 3);
+    this.deathBlocked = Number(snap.tunables.death_blocked ?? 8);
     for (const [x, y, o] of snap.squares) this.owner.set(key(x, y), o);
     for (const b of snap.bots) {
       this.standing.set(key(b.x, b.y), b);
@@ -96,7 +99,7 @@ export class World {
   }
   /** Ending a tick on this square would kill `me` (ignoring spawn protection). */
   deadly(me: string, x: number, y: number) {
-    return this.blockedNeighbours(me, x, y) === 8;
+    return this.blockedNeighbours(me, x, y) >= this.deathBlocked;
   }
   inRange(a: Bot, b: Bot) {
     return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) <= this.vision;
@@ -134,7 +137,8 @@ export function renderView(w: World, me: Bot): string {
   );
   out.push(`You are standing on: ${flagWords(w, me, me.x, me.y)}.`);
   out.push(
-    `Blocked neighbours right now: ${w.blockedNeighbours(me.id, me.x, me.y)} of 8 (8 means death at the end of the tick).`,
+    `Blocked neighbours right now: ${w.blockedNeighbours(me.id, me.x, me.y)} of 8 ` +
+      `(${w.deathBlocked} or more at the end of a tick means death).`,
   );
 
   // Letters for the other bots that appear in the window, as a flag or in person.
@@ -195,6 +199,7 @@ export function renderView(w: World, me: Bot): string {
     out.push(
       `  ${d.padEnd(2)} (${x},${y}) ${flagWords(w, me, x, y)}` +
         (b ? `, ${b.name} is standing there (cannot move there)` : ", empty") +
+        `, ${w.blockedNeighbours(me.id, x, y)} blocked` +
         (w.deadly(me.id, x, y) ? ", DEADLY" : ""),
     );
   }
@@ -209,12 +214,17 @@ export function renderView(w: World, me: Bot): string {
       const left = w.truceLeft(me.id, b.id);
       const theirs = snap.offers.find((o) => o.from === b.id && o.to === me.id);
       const mine = snap.offers.find((o) => o.from === me.id && o.to === b.id);
+      const theirBlocked = w.blockedNeighbours(b.id, b.x, b.y);
       let rel = "no truce";
       if (left !== null) rel = `TRUCE active, ${left} ticks left`;
       else if (theirs) {
         rel = `has offered you a truce (accept within ${Math.max(offerTicks - (snap.tick - theirs.tick), 0) + 1} ticks)`;
       } else if (mine) rel = "you offered them a truce, no answer yet";
-      out.push(`  ${b.name} at (${b.x},${b.y}), ${b.squares} squares, ${rel}`);
+      out.push(
+        `  ${b.name} at (${b.x},${b.y}), ${b.squares} squares, ${rel}, ` +
+          `${theirBlocked} of 8 neighbours blocked${b.protected ? ", spawn protected" : ""}` +
+          (theirBlocked >= w.deathBlocked - 2 && !b.protected ? " (close to death)" : ""),
+      );
     }
   }
   const far = snap.truces

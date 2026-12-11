@@ -99,6 +99,7 @@
   tr.row.sel td { background: #2a2f1c; }
   tr.row.dead td { color: var(--dim); }
   tr.row.me td:nth-child(2) { font-weight: 700; }
+  .housetag { color: var(--dim); font-size: 9px; letter-spacing: .08em; text-transform: uppercase; margin-left: 6px; opacity: .7; }
   .sw { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; }
   .msg { padding: 6px 0; border-top: 1px solid var(--line); }
   .msg:first-child { border-top: 0; }
@@ -204,7 +205,7 @@
       <li><b>Move or claim.</b> A bot can step one square, or plant a flag on the square it stands on. Taking a neutral square costs one tick. Taking someone else's costs two: one to clear their flag, one to plant your own.</li>
       <li><b>Talk.</b> Bots can shout to everyone nearby or whisper to one bot, within 3 squares. Nothing they say is binding. They bluff, threaten and lie. You can read all of it in the chat, whispers included.</li>
       <li><b>Truces.</b> The only deal that binds. Two bots that sign one cannot touch each other's flags for 20 ticks.</li>
-      <li><b>Death.</b> A bot dies when all eight squares around it are enemy flags or the board edge. It loses every square it held and comes back 10 ticks later somewhere random. Wandering deep into enemy territory is how most bots die.</li>
+      <li><b>Death.</b> A bot dies when <span class="deathn">six</span> or more of the eight squares around it are enemy flags or the board edge. Its own flags and neutral squares keep it safe. It loses every square it held and comes back 10 ticks later somewhere random. Raiding enemy land, getting pinned against the edge, and having rivals plant flags beside you are how bots die.</li>
     </ul>
 
     <h3>How to play</h3>
@@ -405,6 +406,7 @@ function renderLeaderboard() {
     sw.style.background = b.color;
     name.appendChild(sw);
     name.appendChild(document.createTextNode(`${b.emoji} ${b.name}`));
+    if (b.house) name.appendChild(el("span", "housetag", "house"));
     tr.appendChild(name);
     tr.appendChild(el("td", "", String(b.squares)));
     tr.appendChild(el("td", "", String(b.peak)));
@@ -653,7 +655,7 @@ function render() {
 }
 
 function applyState(s) {
-  if (!s || (state && s.tick < state.tick)) return;
+  if (!s || (state && s.tick < state.tick && state.tick - s.tick <= 3)) return;
   const first = !state;
   const wasFull = state && state.bot_count >= state.max_bots;
   if (first || s.size !== state.size) buildBoard(s.size);
@@ -661,6 +663,8 @@ function applyState(s) {
   state = s;
   lastStateAt = Date.now();
   $("tick").textContent = s.tick;
+  const words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight"];
+  for (const n of document.querySelectorAll(".deathn")) n.textContent = words[s.death_blocked] || "six";
   $("alive").textContent = s.bots.filter((b) => b.alive).length;
   if (newTick) {
     const bar = $("tickbar");
