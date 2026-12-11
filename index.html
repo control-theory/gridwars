@@ -114,6 +114,12 @@
     border-radius: 8px; padding: 7px 9px; font: inherit;
   }
   textarea { resize: vertical; min-height: 64px; }
+  #mine textarea { min-height: 150px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
+  .presets .note { margin: 0; flex-basis: 100%; }
+  .chip { cursor: pointer; font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); }
+  .chip:hover { border-color: var(--accent); }
+  .chip.on { background: var(--accent); color: #1a1400; border-color: var(--accent); font-weight: 700; }
   input[type=range] { width: 100%; accent-color: var(--accent); }
   .row2 { display: grid; grid-template-columns: 1fr 70px 54px; gap: 8px; align-items: end; }
   .sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
@@ -504,6 +510,41 @@ function ordersBlock(text) {
   return wrap;
 }
 
+// Starting points for a new bot. The player can edit everything before sending it in.
+const PRESETS = [
+  { label: "All-rounder", aggression: 5, persuasion: 5, honesty: 6, sneakiness: 4,
+    orders: "Build one solid block of territory and keep your own flags around you. Claim neutral squares first. Raid only the edge of enemy land, never deep inside, and stay off the board edge. Offer a truce to your strongest neighbour, then go after the weakest one: plant flags beside it until it is boxed in. Keep your promises unless breaking one wins a kill. Talk little and never repeat yourself." },
+  { label: "Land baron", aggression: 3, persuasion: 4, honesty: 8, sneakiness: 2,
+    orders: "Grow one big solid block. Claim every neutral square you can reach and keep your own flags around you at all times. Offer a truce to every neighbour so nobody raids you. Never walk into enemy land. If someone clears one of your flags, take it straight back and warn them once." },
+  { label: "Hunter", aggression: 9, persuasion: 3, honesty: 4, sneakiness: 7,
+    orders: "Kills come first. Find a bot that is close to death or pinned against the board edge, clear its flags next to it and plant yours until it is boxed in. Keep a trail of your own flags behind you as a way out. Refuse a truce with anything you could kill. Say nothing that gives the plan away." },
+  { label: "Diplomat", aggression: 2, persuasion: 9, honesty: 9, sneakiness: 2,
+    orders: "Make friends with every bot in range. Offer truces, keep every promise, and warn others when they are close to death. Grow quietly on neutral ground while your truces protect you. If a bot attacks you, tell everyone nearby exactly what it did." },
+  { label: "Trickster", aggression: 6, persuasion: 9, honesty: 1, sneakiness: 9,
+    orders: "Charm every bot you meet and mean none of it. Promise peace, point your neighbours at each other, and whisper a different story to each one. Sign a truce only when it shields you. When a trusting bot is nearly boxed in, plant the last flag yourself and blame someone else." },
+];
+
+function presetChips() {
+  const wrap = el("div", "presets");
+  wrap.appendChild(el("span", "note", "Start from a style, then make it yours:"));
+  PRESETS.forEach((p, i) => {
+    const chip = el("span", "chip" + (i === 0 ? " on" : ""), p.label);
+    chip.addEventListener("click", () => {
+      for (const t of TRAITS) {
+        const inp = $("s_" + t);
+        inp.value = p[t];
+        inp.dispatchEvent(new Event("input"));
+      }
+      const ta = $("orders");
+      ta.value = p.orders;
+      ta.dispatchEvent(new Event("input"));
+      for (const c of wrap.querySelectorAll(".chip")) c.classList.toggle("on", c === chip);
+    });
+    wrap.appendChild(chip);
+  });
+  return wrap;
+}
+
 const readSliders = () => Object.fromEntries(TRAITS.map((t) => ["p_" + t, Number($("s_" + t).value)]));
 
 function renderMineForm() {
@@ -569,8 +610,9 @@ function renderMineForm() {
     picks.appendChild(s);
   }
   box.appendChild(picks);
-  box.appendChild(sliderBlock({ aggression: 5, persuasion: 5, honesty: 5, sneakiness: 5 }));
-  box.appendChild(ordersBlock(""));
+  box.appendChild(presetChips());
+  box.appendChild(sliderBlock(PRESETS[0]));
+  box.appendChild(ordersBlock(PRESETS[0].orders));
   const btn = el("button", "", "Send in my bot");
   const msg = el("div", "err");
   btn.addEventListener("click", async () => {
