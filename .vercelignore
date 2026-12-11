@@ -1,0 +1,6 @@
+.secrets
+.env*
+PLAN.md
+supabase
+scripts
+.git
