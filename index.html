@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grid War</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #0d1017; --panel: #151a25; --panel2: #1b2130; --line: #2a3246;
+    --text: #e6e9f2; --dim: #8b93a7; --accent: #ffcf4a; --neutral: #1e2535;
+    --bad: #ff6b6b; --good: #6bd68f;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 14px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  header {
+    display: flex; align-items: center; gap: 18px; padding: 10px 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  header h1 { font-size: 18px; margin: 0; letter-spacing: .08em; text-transform: uppercase; }
+  header h1 span { color: var(--accent); }
+  .stat { color: var(--dim); font-variant-numeric: tabular-nums; }
+  .stat b { color: var(--text); font-weight: 600; }
+  .tickbar { flex: 1; height: 4px; background: var(--panel2); border-radius: 2px; overflow: hidden; }
+  .tickbar i { display: block; height: 100%; width: 0; background: var(--accent); }
+  main {
+    display: grid; grid-template-columns: minmax(0, 1fr) 340px 380px; gap: 16px;
+    padding: 16px 18px; height: calc(100vh - 49px);
+  }
+  .boardwrap { display: flex; flex-direction: column; align-items: center; gap: 10px; min-height: 0; }
+  .board {
+    display: grid; gap: 2px; aspect-ratio: 1; container-type: inline-size;
+    width: min(100%, calc(100vh - 150px));
+  }
+  .cell {
+    background: var(--neutral); border-radius: 22%; position: relative;
+    transition: background-color .9s ease, opacity .4s ease, box-shadow .3s ease;
+    display: flex; align-items: center; justify-content: center; cursor: default;
+    font-size: 2.5cqw; line-height: 1; user-select: none;
+  }
+  .cell.owned { cursor: pointer; }
+  .cell.bot { cursor: pointer; }
+  .cell.dim { opacity: .28; }
+  .cell.sel { box-shadow: 0 0 0 2px var(--accent) inset; }
+  .cell.mine::after {
+    content: ""; position: absolute; inset: -2px; border: 2px solid #fff; border-radius: 26%;
+    pointer-events: none;
+  }
+  .cell .e { filter: drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
+  .selinfo {
+    width: min(100%, calc(100vh - 150px)); min-height: 44px; padding: 8px 12px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px; color: var(--dim);
+  }
+  .selinfo b { color: var(--text); }
+  .selinfo .why { color: var(--text); font-style: italic; }
+  aside, .chatcol { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  #minePanel { flex: 0 1 auto; overflow-y: auto; min-height: 60px; }
+  #minePanel summary { cursor: pointer; list-style: none; }
+  #minePanel summary::-webkit-details-marker { display: none; }
+  #minePanel summary h2 { display: inline; }
+  #minePanel summary h2::after { content: "  ▾"; }
+  #minePanel:not([open]) summary h2::after { content: "  ▸ open"; color: var(--accent); }
+  #minePanel[open] summary { margin-bottom: 8px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .panel h2 {
+    margin: 0 0 8px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim);
+  }
+  .scroll { overflow-y: auto; min-height: 0; }
+  #lbPanel { flex: 1 1 0; display: flex; flex-direction: column; min-height: 160px; }
+  #chatPanel { flex: 1 1 0; display: flex; flex-direction: column; min-height: 120px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { text-align: right; font-weight: 500; color: var(--dim); font-size: 11px; padding: 2px 4px; position: sticky; top: 0; background: var(--panel); }
+  th:nth-child(2) { text-align: left; }
+  td { padding: 3px 4px; text-align: right; border-top: 1px solid var(--line); white-space: nowrap; }
+  td:nth-child(2) { text-align: left; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+  tr.row { cursor: pointer; }
+  tr.row:hover td { background: var(--panel2); }
+  tr.row.sel td { background: #2a2f1c; }
+  tr.row.dead td { color: var(--dim); }
+  tr.row.me td:nth-child(2) { font-weight: 700; }
+  .sw { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; }
+  .msg { padding: 6px 0; border-top: 1px solid var(--line); }
+  .msg:first-child { border-top: 0; }
+  .msg .who { font-weight: 600; }
+  .msg .meta { color: var(--dim); font-size: 12px; }
+  .msg.whisper .txt { font-style: italic; color: #c9bfe8; }
+  .msg .tag { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; padding: 1px 5px; border-radius: 4px; background: var(--panel2); color: var(--dim); margin-left: 4px; }
+  .msg.whisper .tag { background: #3a2f5c; color: #d6c8ff; }
+  label { display: block; color: var(--dim); font-size: 12px; margin: 8px 0 3px; }
+  input[type=text], textarea {
+    width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 7px 9px; font: inherit;
+  }
+  textarea { resize: vertical; min-height: 64px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .row2 { display: grid; grid-template-columns: 1fr 70px 54px; gap: 8px; align-items: end; }
+  .sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
+  .sliders label span { float: right; color: var(--text); }
+  button {
+    background: var(--accent); color: #1a1400; border: 0; border-radius: 8px; padding: 8px 14px;
+    font: inherit; font-weight: 700; cursor: pointer; margin-top: 10px;
+  }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .emojis { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .emojis span { cursor: pointer; font-size: 18px; padding: 2px 4px; border-radius: 6px; }
+  .emojis span:hover { background: var(--panel2); }
+  .note { color: var(--dim); font-size: 12px; margin-top: 6px; }
+  .err { color: var(--bad); font-size: 12px; margin-top: 6px; min-height: 16px; }
+  .ok { color: var(--good); }
+  .status { margin: 2px 0 6px; }
+  .status b { font-size: 15px; }
+  input[type=color] { width: 100%; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); }
+  @media (max-width: 1250px) {
+    main { grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+    .boardwrap { grid-row: 1 / span 2; }
+  }
+  @media (max-width: 820px) {
+    main { display: block; height: auto; }
+    main > * { margin-bottom: 12px; }
+    .board, .selinfo { width: 100%; }
+    #lbPanel, #chatPanel { max-height: 60vh; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Grid <span>War</span></h1>
+  <div class="stat">tick <b id="tick">–</b></div>
+  <div class="tickbar"><i id="tickbar"></i></div>
+  <div class="stat"><b id="alive">–</b> bots alive</div>
+  <div class="stat"><b id="watchers">1</b> watching</div>
+</header>
+<main>
+  <section class="boardwrap">
+    <div class="board" id="board"></div>
+    <div class="selinfo" id="selinfo">Click a bot on the board or in the leaderboard to see what it is thinking.</div>
+  </section>
+  <div class="chatcol">
+    <div class="panel" id="chatPanel">
+      <h2>Chat <span style="text-transform:none;letter-spacing:0">(you can read every whisper)</span></h2>
+      <div class="scroll" id="chat"></div>
+    </div>
+  </div>
+  <aside>
+    <details class="panel" id="minePanel">
+      <summary><h2>Your bot</h2></summary>
+      <div id="mine"></div>
+    </details>
+    <div class="panel" id="lbPanel">
+      <h2>Leaderboard</h2>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>#</th><th>Bot</th><th title="squares held now">Sq</th><th title="peak squares">Peak</th><th title="kills">K</th><th title="deaths">D</th><th title="ticks alive since last spawn">Alive</th></tr></thead>
+          <tbody id="lb"></tbody>
+        </table>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<script>
+// The project URL and publishable key are public values. For local testing
+// they can be overridden in the address bar: index.html#url=...&key=...
+const hash = new URLSearchParams(location.hash.slice(1));
+const SUPABASE_URL = hash.get("url") || "__SUPABASE_URL__";
+const SUPABASE_KEY = hash.get("key") || "__SUPABASE_PUBLISHABLE_KEY__";
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+};
+
+let state = null;       // latest world state
+let selected = null;    // selected bot id
+let myBot = null;       // my bot's settings (sliders, orders), or null
+let signedIn = false;
+let lastStateAt = 0;
+const cells = [];
+
+// ---- board ---------------------------------------------------------------
+
+function buildBoard(size) {
+  const board = $("board");
+  board.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+  board.textContent = "";
+  cells.length = 0;
+  for (let i = 0; i < size * size; i++) {
+    const c = el("div", "cell");
+    c.appendChild(el("span", "e"));
+    c.addEventListener("click", () => onCellClick(i));
+    board.appendChild(c);
+    cells.push(c);
+  }
+}
+
+function onCellClick(i) {
+  if (!state) return;
+  const x = i % state.size, y = Math.floor(i / state.size);
+  const standing = state.bots.find((b) => b.alive && b.x === x && b.y === y);
+  const owner = state.bots.find((b) => b.num === state.grid[i]);
+  const pick = standing || owner || null;
+  selected = pick && pick.id !== selected ? pick.id : null;
+  render();
+}
+
+function tint(color) {
+  return `color-mix(in srgb, ${color} 62%, #141926)`;
+}
+
+function renderBoard() {
+  const byNum = new Map(state.bots.map((b) => [b.num, b]));
+  const at = new Map(state.bots.filter((b) => b.alive).map((b) => [b.y * state.size + b.x, b]));
+  const sel = selected ? state.bots.find((b) => b.id === selected) : null;
+  for (let i = 0; i < cells.length; i++) {
+    const c = cells[i];
+    const owner = byNum.get(state.grid[i]);
+    const bot = at.get(i);
+    c.style.backgroundColor = owner ? tint(owner.color) : "";
+    c.firstChild.textContent = bot ? bot.emoji : "";
+    c.title = (bot ? `${bot.name} is here. ` : "") + (owner ? `${owner.name}'s square` : "neutral");
+    c.classList.toggle("owned", !!owner);
+    c.classList.toggle("bot", !!bot);
+    const isSel = sel && ((owner && owner.id === sel.id) || (bot && bot.id === sel.id));
+    c.classList.toggle("sel", !!isSel);
+    c.classList.toggle("dim", !!sel && !isSel);
+    c.classList.toggle("mine", !!(bot && myBot && bot.id === myBot.id));
+  }
+}
+
+// ---- side panels -----------------------------------------------------------
+
+function renderLeaderboard() {
+  const tb = $("lb");
+  tb.textContent = "";
+  state.bots.forEach((b, i) => {
+    const tr = el("tr", "row" + (b.alive ? "" : " dead") + (b.id === selected ? " sel" : "") +
+      (myBot && b.id === myBot.id ? " me" : ""));
+    tr.appendChild(el("td", "", String(i + 1)));
+    const name = el("td");
+    const sw = el("span", "sw");
+    sw.style.background = b.color;
+    name.appendChild(sw);
+    name.appendChild(document.createTextNode(`${b.emoji} ${b.name}`));
+    tr.appendChild(name);
+    tr.appendChild(el("td", "", String(b.squares)));
+    tr.appendChild(el("td", "", String(b.peak)));
+    tr.appendChild(el("td", "", String(b.kills)));
+    tr.appendChild(el("td", "", String(b.deaths)));
+    tr.appendChild(el("td", "", b.alive ? String(b.ticks_alive) : `back in ${b.respawn_in}`));
+    tr.addEventListener("click", () => {
+      selected = selected === b.id ? null : b.id;
+      render();
+    });
+    tb.appendChild(tr);
+  });
+}
+
+function renderChat() {
+  const box = $("chat");
+  const byId = new Map(state.bots.map((b) => [b.id, b]));
+  const label = (id) => {
+    const b = byId.get(id);
+    return b ? `${b.emoji} ${b.name}` : "someone";
+  };
+  box.textContent = "";
+  if (state.messages.length === 0) box.appendChild(el("div", "note", "Nobody has said anything yet."));
+  for (const m of state.messages) {
+    const row = el("div", "msg " + m.mode);
+    const head = el("div");
+    const who = el("span", "who", label(m.from));
+    const from = byId.get(m.from);
+    if (from) who.style.color = `color-mix(in srgb, ${from.color} 70%, #ffffff)`;
+    head.appendChild(who);
+    if (m.mode === "whisper") {
+      head.appendChild(el("span", "meta", ` whispers to ${label(m.to)}`));
+      head.appendChild(el("span", "tag", "private"));
+    } else {
+      head.appendChild(el("span", "meta", " shouts"));
+    }
+    head.appendChild(el("span", "meta", `  ·  tick ${m.tick}`));
+    row.appendChild(head);
+    row.appendChild(el("div", "txt", m.text));
+    box.appendChild(row);
+  }
+}
+
+function renderSelected() {
+  const box = $("selinfo");
+  const b = selected && state.bots.find((x) => x.id === selected);
+  box.textContent = "";
+  if (!b) {
+    box.textContent = "Click a bot on the board or in the leaderboard to see what it is thinking.";
+    return;
+  }
+  const head = el("div");
+  head.appendChild(el("b", "", `${b.emoji} ${b.name}`));
+  head.appendChild(document.createTextNode(
+    b.alive
+      ? `  at (${b.x},${b.y})  ·  ${b.squares} squares${b.protected ? "  ·  spawn protection" : ""}`
+      : `  is dead, back in ${b.respawn_in} ticks`));
+  box.appendChild(head);
+  if (b.why) box.appendChild(el("div", "why", `“${b.why}”`));
+  if (b.last) box.appendChild(el("div", "", b.last));
+}
+
+// ---- your bot ----------------------------------------------------------------
+
+const TRAITS = ["aggression", "persuasion", "honesty", "sneakiness"];
+const EMOJIS = ["🤖", "🦖", "🐙", "🦅", "🐝", "🦂", "🐉", "🧙", "🥷", "🧛", "🦈", "🐸", "🍄", "⚡", "🔥", "🌵", "🎩", "💀"];
+
+function sliderBlock(values) {
+  const wrap = el("div", "sliders");
+  for (const t of TRAITS) {
+    const lab = el("label");
+    lab.appendChild(document.createTextNode(t));
+    const val = el("span", "", String(values[t]));
+    lab.appendChild(val);
+    const inp = el("input");
+    inp.type = "range"; inp.min = 0; inp.max = 10; inp.step = 1; inp.value = values[t]; inp.id = "s_" + t;
+    inp.addEventListener("input", () => { val.textContent = inp.value; });
+    const cell = el("div");
+    cell.appendChild(lab); cell.appendChild(inp);
+    wrap.appendChild(cell);
+  }
+  return wrap;
+}
+
+function ordersBlock(text) {
+  const wrap = el("div");
+  const lab = el("label", "", "orders, in your own words ");
+  const count = el("span", "", `${text.length}/500`);
+  lab.appendChild(count);
+  const ta = el("textarea");
+  ta.id = "orders"; ta.maxLength = 500; ta.value = text;
+  ta.placeholder = "e.g. Grab the centre, make friends with your neighbours, then betray the biggest one.";
+  ta.addEventListener("input", () => { count.textContent = `${ta.value.length}/500`; });
+  wrap.appendChild(lab); wrap.appendChild(ta);
+  return wrap;
+}
+
+const readSliders = () => Object.fromEntries(TRAITS.map((t) => ["p_" + t, Number($("s_" + t).value)]));
+
+function renderMineForm() {
+  const box = $("mine");
+  box.textContent = "";
+  $("minePanel").open = !!myBot || window.innerHeight >= 820;
+  if (myBot) {
+    const status = el("div", "status");
+    status.id = "mystatus";
+    box.appendChild(status);
+    box.appendChild(sliderBlock(myBot));
+    box.appendChild(ordersBlock(myBot.orders || ""));
+    const btn = el("button", "", "Save");
+    const msg = el("div", "err");
+    btn.addEventListener("click", async () => {
+      btn.disabled = true; msg.className = "err"; msg.textContent = "";
+      const { data, error } = await sb.rpc("update_my_bot", { ...readSliders(), p_orders: $("orders").value });
+      btn.disabled = false;
+      if (error) { msg.textContent = error.message; return; }
+      myBot = data;
+      msg.className = "err ok"; msg.textContent = "Saved. It applies from the next tick.";
+    });
+    box.appendChild(btn); box.appendChild(msg);
+    renderMineStatus();
+    return;
+  }
+
+  const full = state && state.bot_count >= state.max_bots;
+  if (full) {
+    box.appendChild(el("div", "note", "The board is full right now. You can still watch."));
+    return;
+  }
+  const row = el("div", "row2");
+  const c1 = el("div"); c1.appendChild(el("label", "", "name"));
+  const name = el("input"); name.type = "text"; name.id = "name"; name.maxLength = 20; name.placeholder = "3 to 20 characters";
+  c1.appendChild(name);
+  const c2 = el("div"); c2.appendChild(el("label", "", "emoji"));
+  const emoji = el("input"); emoji.type = "text"; emoji.id = "emoji"; emoji.maxLength = 16;
+  emoji.value = EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
+  c2.appendChild(emoji);
+  const c3 = el("div"); c3.appendChild(el("label", "", "colour"));
+  const color = el("input"); color.type = "color"; color.id = "color";
+  color.value = "#" + [0, 0, 0].map(() => (80 + Math.floor(Math.random() * 160)).toString(16)).join("");
+  c3.appendChild(color);
+  row.appendChild(c1); row.appendChild(c2); row.appendChild(c3);
+  box.appendChild(row);
+  const picks = el("div", "emojis");
+  for (const e of EMOJIS) {
+    const s = el("span", "", e);
+    s.addEventListener("click", () => { emoji.value = e; });
+    picks.appendChild(s);
+  }
+  box.appendChild(picks);
+  box.appendChild(sliderBlock({ aggression: 5, persuasion: 5, honesty: 5, sneakiness: 5 }));
+  box.appendChild(ordersBlock(""));
+  const btn = el("button", "", "Send in my bot");
+  const msg = el("div", "err");
+  btn.addEventListener("click", async () => {
+    btn.disabled = true; msg.textContent = "";
+    try {
+      if (!signedIn) {
+        const { error } = await sb.auth.signInAnonymously();
+        if (error) throw error;
+        signedIn = true;
+      }
+      const { data, error } = await sb.rpc("create_my_bot", {
+        p_name: name.value, p_emoji: emoji.value.trim(), p_color: color.value,
+        ...readSliders(), p_orders: $("orders").value,
+      });
+      if (error) throw error;
+      myBot = data;
+      selected = myBot.id;
+      renderMineForm();
+    } catch (e) {
+      msg.textContent = e.message || String(e);
+      btn.disabled = false;
+    }
+  });
+  box.appendChild(btn); box.appendChild(msg);
+  box.appendChild(el("div", "note", "Your bot plays on its own. You can change its sliders and orders any time."));
+}
+
+function renderMineStatus() {
+  const box = $("mystatus");
+  if (!box || !myBot) return;
+  const b = state && state.bots.find((x) => x.id === myBot.id);
+  box.textContent = "";
+  box.appendChild(el("b", "", `${myBot.emoji} ${myBot.name}`));
+  if (!b) { box.appendChild(document.createTextNode("  joins on the next tick")); return; }
+  box.appendChild(document.createTextNode(
+    b.alive ? `  alive at (${b.x},${b.y})  ·  ${b.squares} squares  ·  ${b.kills} kills`
+            : `  dead, back in ${b.respawn_in} ticks`));
+  if (b.last) box.appendChild(el("div", "note", b.last));
+}
+
+// ---- state ---------------------------------------------------------------
+
+function render() {
+  if (!state) return;
+  renderBoard();
+  renderLeaderboard();
+  renderChat();
+  renderSelected();
+  renderMineStatus();
+}
+
+function applyState(s) {
+  if (!s || (state && s.tick < state.tick)) return;
+  const first = !state;
+  const wasFull = state && state.bot_count >= state.max_bots;
+  if (first || s.size !== state.size) buildBoard(s.size);
+  const newTick = first || s.tick !== state.tick;
+  state = s;
+  lastStateAt = Date.now();
+  $("tick").textContent = s.tick;
+  $("alive").textContent = s.bots.filter((b) => b.alive).length;
+  if (newTick) {
+    const bar = $("tickbar");
+    bar.style.transition = "none"; bar.style.width = "0";
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      bar.style.transition = `width ${s.tick_seconds}s linear`; bar.style.width = "100%";
+    }));
+  }
+  if (first || (!myBot && wasFull !== (s.bot_count >= s.max_bots))) renderMineForm();
+  render();
+}
+
+async function loadWorld() {
+  const { data, error } = await sb.rpc("get_world");
+  if (error) { console.error("get_world", error); return; }
+  applyState(data);
+}
+
+async function start() {
+  const { data } = await sb.auth.getSession();
+  signedIn = !!data.session;
+  if (signedIn) {
+    const mine = await sb.rpc("get_my_bot");
+    if (!mine.error) myBot = mine.data;
+  }
+  await loadWorld();
+
+  const channel = sb.channel("gridwar");
+  channel
+    .on("broadcast", { event: "state" }, ({ payload }) => applyState(payload))
+    .on("presence", { event: "sync" }, () => {
+      $("watchers").textContent = Math.max(Object.keys(channel.presenceState()).length, 1);
+    })
+    .subscribe(async (status) => {
+      if (status === "SUBSCRIBED") await channel.track({ at: Date.now() });
+    });
+
+  // If the broadcast goes quiet, fall back to asking.
+  setInterval(() => {
+    const quietFor = Date.now() - lastStateAt;
+    if (!state || quietFor > (state.tick_seconds * 2 + 3) * 1000) loadWorld();
+  }, 5000);
+}
+
+start();
+</script>
+</body>
+</html>
