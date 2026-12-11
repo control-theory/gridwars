@@ -10,6 +10,7 @@
 #   scripts/admin.sh set <tunable> <n>    change one tunable, e.g. set death_blocked 5
 set -eu
 cd "$(dirname "$0")/.."
+SELF="scripts/$(basename "$0")"
 
 run() { supabase db query --yes --remote "$1"; }
 
@@ -35,5 +36,5 @@ case "${1:-}" in
     case "$value" in true|false) ;; *[!0-9.]*) echo "value must be a number, true or false" >&2; exit 1 ;; esac
     run "update public.world set tunables = tunables || '{\"$key\": $value}' returning tunables ->> '$key' as $key" ;;
   *)
-    sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' ;;
+    sed -n '2,11p' "$SELF" | sed 's/^# \{0,1\}//' ;;
 esac
