@@ -141,7 +141,7 @@
     padding: 0; width: min(680px, calc(100vw - 32px)); max-height: calc(100vh - 48px);
   }
   dialog::backdrop { background: rgba(5, 7, 12, .78); backdrop-filter: blur(3px); }
-  .help { padding: 26px 30px 22px; overflow-y: auto; max-height: calc(100vh - 48px); }
+  .help { padding: 26px 30px 0; overflow-y: auto; max-height: calc(100vh - 48px); }
   .help h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: .06em; text-transform: uppercase; }
   .help h1 span { color: var(--accent); }
   .help .lede { font-size: 16px; color: var(--text); margin: 0 0 14px; }
@@ -165,7 +165,10 @@
     content: counter(st); position: absolute; left: 0; top: 1px; width: 18px; height: 18px; border-radius: 50%;
     background: var(--accent); color: #1a1400; font-size: 11px; font-weight: 700; text-align: center; line-height: 18px;
   }
-  .help .foot { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+  .help .foot {
+    display: flex; gap: 10px; justify-content: flex-end; position: sticky; bottom: 0;
+    margin: 18px -30px 0; padding: 14px 30px 16px; background: var(--panel); border-top: 1px solid var(--line);
+  }
   .help .foot button { margin: 0; }
   @media (max-width: 1100px) {
     main { grid-template-columns: minmax(0, 1fr) 360px; }
