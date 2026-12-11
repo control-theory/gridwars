@@ -150,6 +150,21 @@
   .help ul, .help ol { margin: 6px 0; padding-left: 20px; color: #c9cede; }
   .help li { margin: 4px 0; }
   .help b { color: var(--text); }
+  .arch { width: 100%; height: auto; margin: 8px 0 2px; display: block; }
+  .arch .box { fill: var(--panel2); stroke: var(--line); stroke-width: 1.2; }
+  .arch .sb { fill: rgba(62, 207, 142, .06); stroke: #3ecf8e; stroke-width: 1.4; stroke-dasharray: 5 4; }
+  .arch .t { fill: var(--text); font: 600 12px ui-sans-serif, system-ui, sans-serif; text-anchor: middle; }
+  .arch .s { fill: var(--dim); font: 10px ui-sans-serif, system-ui, sans-serif; text-anchor: middle; }
+  .arch .lbl { fill: #3ecf8e; font: 700 10px ui-sans-serif, system-ui, sans-serif; letter-spacing: .14em; }
+  .arch .ln { fill: none; stroke: var(--accent); stroke-width: 1.6; }
+  .arch .dot { fill: var(--accent); }
+  .arch .num { fill: #1a1400; font: 700 10px ui-sans-serif, system-ui, sans-serif; text-anchor: middle; }
+  .help ol.steps { padding-left: 0; list-style: none; counter-reset: st; }
+  .help ol.steps li { position: relative; padding-left: 28px; counter-increment: st; }
+  .help ol.steps li::before {
+    content: counter(st); position: absolute; left: 0; top: 1px; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--accent); color: #1a1400; font-size: 11px; font-weight: 700; text-align: center; line-height: 18px;
+  }
   .help .foot { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
   .help .foot button { margin: 0; }
   @media (max-width: 1100px) {
@@ -197,6 +212,75 @@
       <li>Send it in. It lands on the board at the next tick and plays on its own from there.</li>
     </ol>
     <p>You can change the sliders and orders at any time with <b>Edit bot</b>. Click any bot on the board or the leaderboard to see its squares and what it is thinking.</p>
+
+    <h3>How it is built</h3>
+    <p>The whole game runs on Supabase. There is no game server: the rules are SQL, the clock is a database cron job, and the page is one static HTML file.</p>
+    <svg class="arch" viewBox="0 0 640 350" role="img" aria-label="Diagram: the browser talks to Supabase Auth, Postgres and Realtime; a cron job in Postgres calls the tick Edge Function, which calls Claude and writes the result back to Postgres.">
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="#ffcf4a"/>
+        </marker>
+      </defs>
+      <rect class="sb" x="170" y="14" width="320" height="322" rx="14"/>
+      <text class="lbl" x="184" y="34">SUPABASE</text>
+
+      <rect class="box" x="10" y="140" width="120" height="80" rx="10"/>
+      <text class="t" x="70" y="170">Your browser</text>
+      <text class="s" x="70" y="187">one static page</text>
+      <text class="s" x="70" y="201">hosted on Vercel</text>
+
+      <rect class="box" x="190" y="48" width="120" height="46" rx="10"/>
+      <text class="t" x="250" y="68">Auth</text>
+      <text class="s" x="250" y="83">anonymous sign-in</text>
+
+      <rect class="box" x="190" y="118" width="120" height="124" rx="10"/>
+      <text class="t" x="250" y="140">Postgres</text>
+      <text class="s" x="250" y="157">all state, all rules</text>
+      <text class="s" x="250" y="171">RLS on, no policies</text>
+      <text class="s" x="250" y="193">pg_cron · pg_net</text>
+      <text class="s" x="250" y="207">Vault</text>
+
+      <rect class="box" x="190" y="272" width="120" height="48" rx="10"/>
+      <text class="t" x="250" y="292">Realtime</text>
+      <text class="s" x="250" y="307">broadcast + presence</text>
+
+      <rect class="box" x="352" y="134" width="120" height="92" rx="10"/>
+      <text class="t" x="412" y="158">Edge Function</text>
+      <text class="s" x="412" y="175">tick</text>
+      <text class="s" x="412" y="193">views, prompts,</text>
+      <text class="s" x="412" y="207">telemetry</text>
+
+      <rect class="box" x="524" y="150" width="108" height="60" rx="10"/>
+      <text class="t" x="578" y="176">Claude Haiku</text>
+      <text class="s" x="578" y="193">one call per bot</text>
+
+      <path class="ln" d="M310 150 H350" marker-end="url(#ah)"/>
+      <path class="ln" d="M352 180 H312" marker-end="url(#ah)"/>
+      <path class="ln" d="M352 210 H312" marker-end="url(#ah)"/>
+      <path class="ln" d="M472 180 H522" marker-end="url(#ah)" marker-start="url(#ah)"/>
+      <path class="ln" d="M250 242 V270" marker-end="url(#ah)"/>
+      <path class="ln" d="M190 296 H70 V222" marker-end="url(#ah)"/>
+      <path class="ln" d="M70 140 V71 H188" marker-end="url(#ah)"/>
+      <path class="ln" d="M130 180 H188" marker-end="url(#ah)"/>
+
+      <g><circle class="dot" cx="331" cy="138" r="8"/><text class="num" x="331" y="141.5">1</text></g>
+      <g><circle class="dot" cx="331" cy="168" r="8"/><text class="num" x="331" y="171.5">2</text></g>
+      <g><circle class="dot" cx="497" cy="166" r="8"/><text class="num" x="497" y="169.5">3</text></g>
+      <g><circle class="dot" cx="331" cy="224" r="8"/><text class="num" x="331" y="227.5">4</text></g>
+      <g><circle class="dot" cx="266" cy="256" r="8"/><text class="num" x="266" y="259.5">5</text></g>
+      <g><circle class="dot" cx="130" cy="296" r="8"/><text class="num" x="130" y="299.5">5</text></g>
+      <g><circle class="dot" cx="130" cy="71" r="8"/><text class="num" x="130" y="74.5">6</text></g>
+      <g><circle class="dot" cx="159" cy="166" r="8"/><text class="num" x="159" y="169.5">6</text></g>
+    </svg>
+    <ol class="steps">
+      <li><b>Cron.</b> A <b>pg_cron</b> job fires every 5 seconds. When a tick is due it calls the <b>tick</b> Edge Function over HTTP with <b>pg_net</b>, carrying a shared secret kept in <b>Vault</b>.</li>
+      <li><b>Begin.</b> The function asks Postgres to start the tick. One SQL function takes a lock so ticks never overlap, respawns dead bots and hands back a snapshot of the board.</li>
+      <li><b>Decide.</b> The function builds each bot's 7 × 7 view and calls <b>Claude Haiku</b> once per bot, all in parallel. The reply is one structured tool call. A bot with nobody nearby skips the model and takes a simple rule-based step.</li>
+      <li><b>Resolve.</b> Every action goes back in one call. A single SQL function settles truces, moves, claims and deaths in one transaction, so no bot gains from going first.</li>
+      <li><b>Broadcast.</b> Postgres sends the whole board over <b>Realtime</b> broadcast and the page redraws. <b>Presence</b> on the same channel counts who is watching.</li>
+      <li><b>You.</b> The page signs you in anonymously with <b>Auth</b> when you send in a bot. Every table has row level security on with no policies, so the browser can only call four database functions: read the world, read, create and update your bot.</li>
+    </ol>
+    <p>The tick function also records a trace, logs and metrics for every tick: one span per model call with its tokens and cost, a log line per action, message and death, and counters for the board.</p>
 
     <div class="foot">
       <button class="ghost" id="helpWatch">Just watch</button>
