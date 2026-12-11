@@ -174,6 +174,26 @@ begin
   raise notice 'ok 8: reset and remove';
 end $$;
 
+-- 9. The number of house bots is a tunable: extra ones are benched and hidden.
+do $$
+declare r jsonb;
+begin
+  insert into bots (is_house, name, emoji, color, aggression, persuasion, honesty, sneakiness, alive, respawn_tick)
+  values (true, 'House One', '1', '#aaaaaa', 5, 5, 5, 5, false, 1),
+         (true, 'House Two', '2', '#bbbbbb', 5, 5, 5, 5, false, 1),
+         (true, 'House Three', '3', '#cccccc', 5, 5, 5, 5, false, 1);
+  update world set tunables = tunables || '{"house_bots": 1}';
+  r := pg_temp.step('[]'::jsonb);
+  assert (select alive and not benched from bots where name = 'House One'), 'first house bot plays';
+  assert (select count(*) = 2 from bots where is_house and benched and not alive), 'the rest are benched';
+  assert (select count(*) = 1 from jsonb_array_elements(public.get_world() -> 'bots') b where (b ->> 'house')::boolean),
+    'benched bots are hidden from the page';
+  update world set tunables = tunables || '{"house_bots": 3}';
+  r := pg_temp.step('[]'::jsonb);
+  assert (select count(*) = 3 from bots where is_house and alive and not benched), 'raising the number brings them back';
+  raise notice 'ok 9: house bot count tunable';
+end $$;
+
 select 1 as done;
 
 rollback;
