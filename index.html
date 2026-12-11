@@ -37,6 +37,7 @@
     width: min(100%, calc(100vh - 150px));
   }
   .cell {
+    min-width: 0; min-height: 0; overflow: visible;
     background: var(--neutral); border-radius: 22%; position: relative;
     transition: background-color .9s ease, opacity .4s ease, box-shadow .3s ease;
     display: flex; align-items: center; justify-content: center; cursor: default;
@@ -47,10 +48,34 @@
   .cell.dim { opacity: .28; }
   .cell.sel { box-shadow: 0 0 0 2px var(--accent) inset; }
   .cell.mine::after {
-    content: ""; position: absolute; inset: -2px; border: 2px solid #fff; border-radius: 26%;
-    pointer-events: none;
+    content: ""; position: absolute; inset: -3px; border: 2px solid #fff; border-radius: 26%;
+    pointer-events: none; animation: pulse 1.6s ease-in-out infinite; z-index: 2;
   }
-  .cell .e { filter: drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255,255,255,.55); }
+    50% { box-shadow: 0 0 0 7px rgba(255,255,255,0); }
+  }
+  .card { display: grid; grid-template-columns: 54px 1fr; gap: 4px 12px; align-items: center; }
+  .card .big { font-size: 38px; line-height: 1; text-align: center; grid-row: span 2; }
+  .card .nm { font-size: 17px; font-weight: 700; }
+  .pill { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; margin-left: 8px; vertical-align: 2px; }
+  .pill.alive { background: #1f4d33; color: #8ff0b4; }
+  .pill.dead { background: #5a2323; color: #ffb0b0; }
+  .pill.wait { background: #4d431f; color: #ffe08a; }
+  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 10px 0 6px; }
+  .stats div { background: var(--panel2); border-radius: 8px; padding: 6px 4px; text-align: center; }
+  .stats b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }
+  .stats span { color: var(--dim); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
+  .lastline { color: var(--dim); font-size: 12px; margin-top: 4px; }
+  .lastline i { color: var(--text); }
+  .btns { display: flex; gap: 8px; }
+  button.ghost { background: var(--panel2); color: var(--text); border: 1px solid var(--line); font-weight: 600; }
+  #editbox { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 4px; }
+  #editbox[hidden] { display: none; }
+  .cell .e {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    overflow: hidden; filter: drop-shadow(0 1px 2px rgba(0,0,0,.7));
+  }
   .selinfo {
     width: min(100%, calc(100vh - 150px)); min-height: 44px; padding: 8px 12px;
     background: var(--panel); border: 1px solid var(--line); border-radius: 10px; color: var(--dim);
@@ -177,7 +202,8 @@ const cells = [];
 
 function buildBoard(size) {
   const board = $("board");
-  board.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+  board.style.gridTemplateColumns = `repeat(${size}, minmax(0, 1fr))`;
+  board.style.gridTemplateRows = `repeat(${size}, minmax(0, 1fr))`;
   board.textContent = "";
   cells.length = 0;
   for (let i = 0; i < size * size; i++) {
@@ -340,12 +366,24 @@ function renderMineForm() {
   const box = $("mine");
   box.textContent = "";
   if (myBot) {
-    const status = el("div", "status");
+    const status = el("div");
     status.id = "mystatus";
     box.appendChild(status);
-    box.appendChild(sliderBlock(myBot));
-    box.appendChild(ordersBlock(myBot.orders || ""));
-    const btn = el("button", "", "Save");
+    const btns = el("div", "btns");
+    const find = el("button", "ghost", "Show on board");
+    find.addEventListener("click", () => { selected = myBot.id; render(); });
+    const edit = el("button", "", "Edit bot");
+    btns.appendChild(find); btns.appendChild(edit);
+    box.appendChild(btns);
+    const editbox = el("div");
+    editbox.id = "editbox"; editbox.hidden = true;
+    edit.addEventListener("click", () => {
+      editbox.hidden = !editbox.hidden;
+      edit.textContent = editbox.hidden ? "Edit bot" : "Close";
+    });
+    editbox.appendChild(sliderBlock(myBot));
+    editbox.appendChild(ordersBlock(myBot.orders || ""));
+    const btn = el("button", "", "Save changes");
     const msg = el("div", "err");
     btn.addEventListener("click", async () => {
       btn.disabled = true; msg.className = "err"; msg.textContent = "";
@@ -355,7 +393,8 @@ function renderMineForm() {
       myBot = data;
       msg.className = "err ok"; msg.textContent = "Saved. It applies from the next tick.";
     });
-    box.appendChild(btn); box.appendChild(msg);
+    editbox.appendChild(btn); editbox.appendChild(msg);
+    box.appendChild(editbox);
     renderMineStatus();
     return;
   }
@@ -418,14 +457,46 @@ function renderMineForm() {
 function renderMineStatus() {
   const box = $("mystatus");
   if (!box || !myBot) return;
-  const b = state && state.bots.find((x) => x.id === myBot.id);
+  const idx = state ? state.bots.findIndex((x) => x.id === myBot.id) : -1;
+  const b = idx >= 0 ? state.bots[idx] : null;
+  // A bot that has never been on the board yet is waiting for the next tick, not dead.
+  const waiting = !b || (!b.alive && b.deaths === 0);
   box.textContent = "";
-  box.appendChild(el("b", "", `${myBot.emoji} ${myBot.name}`));
-  if (!b) { box.appendChild(document.createTextNode("  joins on the next tick")); return; }
-  box.appendChild(document.createTextNode(
-    b.alive ? `  alive at (${b.x},${b.y})  ·  ${b.squares} squares  ·  ${b.kills} kills`
-            : `  dead, back in ${b.respawn_in} ticks`));
-  if (b.last) box.appendChild(el("div", "note", b.last));
+  const card = el("div", "card");
+  card.appendChild(el("div", "big", myBot.emoji));
+  const nm = el("div", "nm", myBot.name);
+  nm.appendChild(el("span", "pill " + (waiting ? "wait" : b.alive ? "alive" : "dead"),
+    waiting ? "joining" : b.alive ? "alive" : "dead"));
+  card.appendChild(nm);
+  card.appendChild(el("div", "note",
+    waiting ? "Your bot lands on the board at the next tick."
+      : b.alive ? `At (${b.x},${b.y}), rank ${idx + 1} of ${state.bots.length}` +
+          (b.protected ? ", spawn protection on" : "")
+      : `Boxed in. Back on the board in ${b.respawn_in} tick${b.respawn_in === 1 ? "" : "s"}.`));
+  box.appendChild(card);
+  const stats = el("div", "stats");
+  const stat = (v, label) => {
+    const d = el("div");
+    d.appendChild(el("b", "", String(v)));
+    d.appendChild(el("span", "", label));
+    stats.appendChild(d);
+  };
+  stat(b ? b.squares : 0, "squares");
+  stat(b ? b.peak : 0, "peak");
+  stat(b ? b.kills : 0, "kills");
+  stat(b ? b.deaths : 0, "deaths");
+  stat(b && b.alive ? b.ticks_alive : 0, "alive");
+  box.appendChild(stats);
+  if (b && b.last) {
+    const l = el("div", "lastline", "Last tick: ");
+    l.appendChild(el("i", "", b.last));
+    box.appendChild(l);
+  }
+  if (b && b.why) {
+    const l = el("div", "lastline", "Thinking: ");
+    l.appendChild(el("i", "", `“${b.why}”`));
+    box.appendChild(l);
+  }
 }
 
 // ---- state ---------------------------------------------------------------
@@ -472,6 +543,7 @@ async function start() {
   if (signedIn) {
     const mine = await sb.rpc("get_my_bot");
     if (!mine.error) myBot = mine.data;
+    if (myBot) selected = myBot.id;
   }
   await loadWorld();
 
