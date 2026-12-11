@@ -166,8 +166,8 @@
 // The project URL and publishable key are public values. For local testing
 // they can be overridden in the address bar: index.html#url=...&key=...
 const hash = new URLSearchParams(location.hash.slice(1));
-const SUPABASE_URL = hash.get("url") || "__SUPABASE_URL__";
-const SUPABASE_KEY = hash.get("key") || "__SUPABASE_PUBLISHABLE_KEY__";
+const SUPABASE_URL = hash.get("url") || "https://cbrihalwyvoktvosvyby.supabase.co";
+const SUPABASE_KEY = hash.get("key") || "sb_publishable_IZOp4jgFw53kJw__FQrCpw_ehbh76Pq";
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
